@@ -1,0 +1,41 @@
+name: Build PKG PS4
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm
+          echo "$(llvm-config --bindir)" >> "$GITHUB_PATH"
+
+      - name: Unduh toolchain OpenOrbis v0.5.4
+        run: |
+          curl -fsSL -o tc.tar.gz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+          mkdir -p "$RUNNER_TEMP/tc"
+          tar xzf tc.tar.gz -C "$RUNNER_TEMP/tc"
+          echo "OO_PS4_TOOLCHAIN=$RUNNER_TEMP/tc/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+
+      # PkgTool.Core (.NET lama) butuh libssl 1.1, yang tidak ada di Ubuntu 22.04
+      - name: Pasang libssl 1.1
+        run: |
+          curl -fsSL -o libssl.deb http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb
+          sudo dpkg -i libssl.deb
+
+      - name: Build PKG
+        run: make
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulasi-angkot-pkg
+          path: "*.pkg"
+          if-no-files-found: error
